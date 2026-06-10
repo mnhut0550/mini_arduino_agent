@@ -1,0 +1,117 @@
+# ============================================================
+# Mini Arduino Agent — docker-compose
+# Chạy tất cả services từ thư mục gốc:
+#   cp .env.example .env   # điền các giá trị
+#   docker-compose up -d
+# ============================================================
+
+services:
+
+  # ── Infrastructure ─────────────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./mini_arduinogen_backend/postgre-init:/docker-entrypoint-initdb.d
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+
+  # ── Backend (Server :8000 + Agent :8001 trong cùng container) ──
+
+  backend:
+    build:
+      context: ./mini_arduinogen_backend
+      dockerfile: Dockerfile
+    container_name: backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PYTHONPATH: /app
+    expose:
+      - "8001"    # Agent API — builder gọi nội bộ qua http://backend:8001
+    ports:
+      - "${SERVER_PORT:-8088}:8000"    # Server API — frontend proxy + host dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # ── Builder (Arduino compile service) ───────────────────────
+
+  builder:
+    build:
+      context: ./mini_arduinogen_backend
+      dockerfile: backend/Builder/Dockerfile
+      no_cache: true
+    container_name: builder
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PYTHONPATH: /app
+      BUILD_ROOT: /builds
+      AGENT_URL: http://backend:8001
+    volumes:
+      - build_data:/builds
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ── Frontend (Vue SPA + nginx proxy → backend:8000) ─────────
+
+  frontend:
+    build:
+      context: ./mini_arduinogen_frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_NAME: ${APP_NAME}
+        VITE_APP_VERSION: ${APP_VERSION}
+    container_name: frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8000    # envsubst inject vào nginx.conf.template
+    ports:
+      - "${FRONTEND_PORT:-8089}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  build_data:
+
+networks:
+  app_net:
+    driver: bridge

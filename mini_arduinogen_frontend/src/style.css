@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+/* ===== Login -> Register ===== */
+
+.slide-left-enter-active,
+.slide-left-leave-active,
+.slide-right-enter-active,
+.slide-right-leave-active {
+  position: absolute;
+  width: 100%;
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Register đi lên làm active */
+.slide-left-enter-from {
+  opacity: 0;
+  transform:
+    translate(180px, 120px)
+    rotate(18deg)
+    scale(0.82);
+}
+
+.slide-left-enter-to {
+  opacity: 1;
+  transform:
+    translate(0, 0)
+    rotate(0deg)
+    scale(1);
+}
+
+/* Login rời khỏi vị trí active */
+.slide-left-leave-from {
+  opacity: 1;
+  transform:
+    translate(0, 0)
+    rotate(0deg)
+    scale(1);
+}
+
+.slide-left-leave-to {
+  opacity: 0;
+  transform:
+    translate(-180px, 120px)
+    rotate(-18deg)
+    scale(0.82);
+}
+
+/* ===== Register -> Login ===== */
+
+.slide-right-enter-from {
+  opacity: 0;
+  transform:
+    translate(-180px, 120px)
+    rotate(-18deg)
+    scale(0.82);
+}
+
+.slide-right-enter-to {
+  opacity: 1;
+  transform:
+    translate(0, 0)
+    rotate(0deg)
+    scale(1);
+}
+
+.slide-right-leave-from {
+  opacity: 1;
+  transform:
+    translate(0, 0)
+    rotate(0deg)
+    scale(1);
+}
+
+.slide-right-leave-to {
+  opacity: 0;
+  transform:
+    translate(180px, 120px)
+    rotate(18deg)
+    scale(0.82);
+}
